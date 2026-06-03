@@ -54,3 +54,33 @@ include::{snippets}/cart/modify-item/response-fields.adoc[]
 include::{snippets}/cart/remove-item/http-request.adoc[]
 include::{snippets}/cart/remove-item/path-parameters.adoc[]
 include::{snippets}/cart/remove-item/http-response.adoc[]
+
+== 주문
+
+=== 주문 목록 조회
+
+include::{snippets}/orders/list/http-request.adoc[]
+include::{snippets}/orders/list/query-parameters.adoc[]
+include::{snippets}/orders/list/http-response.adoc[]
+include::{snippets}/orders/list/response-fields.adoc[]
+
+=== 주문 상세 조회
+
+include::{snippets}/orders/detail/http-request.adoc[]
+include::{snippets}/orders/detail/path-parameters.adoc[]
+include::{snippets}/orders/detail/http-response.adoc[]
+include::{snippets}/orders/detail/response-fields.adoc[]
+
+=== 주문 생성
+
+include::{snippets}/orders/create/http-request.adoc[]
+include::{snippets}/orders/create/request-fields.adoc[]
+include::{snippets}/orders/create/http-response.adoc[]
+include::{snippets}/orders/create/response-fields.adoc[]
+
+=== 주문 취소
+
+include::{snippets}/orders/cancel/http-request.adoc[]
+include::{snippets}/orders/cancel/path-parameters.adoc[]
+include::{snippets}/orders/cancel/http-response.adoc[]
+include::{snippets}/orders/cancel/response-fields.adoc[]

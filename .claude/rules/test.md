@@ -1,5 +1,27 @@
 # Test Rules
 
+## 테스트 그룹화
+
+같은 메서드에 대한 테스트는 `@Nested` 내부 클래스로 묶는다. 내부 클래스명은 테스트 대상 메서드명(PascalCase)으로 한다.
+
+```java
+class CartServiceTest {
+
+    @Nested
+    @DisplayName("addCartItem")
+    class AddCartItem {
+
+        @Test
+        @DisplayName("새 아이템 추가")
+        void addsNewItem_whenOptionNotInCart() { ... }
+
+        @Test
+        @DisplayName("재고 부족 시 예외 발생")
+        void throwsInsufficientStock_whenStockInsufficient() { ... }
+    }
+}
+```
+
 ## 테스트 메서드 네이밍
 
 - 메서드명: **영어** (camelCase)

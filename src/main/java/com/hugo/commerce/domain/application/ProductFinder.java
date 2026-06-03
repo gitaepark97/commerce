@@ -18,7 +18,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -39,10 +38,10 @@ class ProductFinder {
             categoryId, pageParam.cursor(), pageParam.size() + 1
         );
 
-        boolean hasNext = productIds.size() > pageParam.size();
-        List<Long> pagedIds = productIds.stream().limit(pageParam.size()).toList();
+        var hasNext = productIds.size() > pageParam.size();
+        var pagedIds = productIds.stream().limit(pageParam.size()).toList();
 
-        Map<Long, Product> productMap = productRepository.findByIds(pagedIds, ProductStatus.VISIBLE)
+        var productMap = productRepository.findByIds(pagedIds, ProductStatus.VISIBLE)
             .stream()
             .collect(Collectors.toMap(Product::id, Function.identity()));
 
@@ -70,8 +69,14 @@ class ProductFinder {
     }
 
     ProductOption findProductOption(Long optionId) {
-        return productOptionRepository.findById(optionId)
+        var option = productOptionRepository.findById(optionId)
             .orElseThrow(() -> new CoreException(ErrorType.NOT_FOUND));
+        var product = productRepository.findById(option.productId())
+            .orElseThrow(() -> new CoreException(ErrorType.NOT_FOUND));
+        if (product.status() == ProductStatus.INACTIVE) {
+            throw new CoreException(ErrorType.PRODUCT_UNAVAILABLE);
+        }
+        return option;
     }
 
     List<ProductOptionDetail> findProductOptionDetails(List<Long> optionIds) {
@@ -82,7 +87,8 @@ class ProductFinder {
         var productIds = options.values().stream()
             .map(ProductOption::productId)
             .collect(Collectors.toSet());
-        var products = productRepository.findByIds(productIds).stream()
+        // INACTIVE 상품의 옵션은 장바구니/주문에서 노출하지 않음
+        var products = productRepository.findByIds(productIds, ProductStatus.VISIBLE).stream()
             .collect(Collectors.toMap(Product::id, Function.identity()));
 
         return optionIds.stream()

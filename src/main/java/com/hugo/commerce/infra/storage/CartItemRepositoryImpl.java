@@ -18,8 +18,8 @@ public class CartItemRepositoryImpl implements CartItemRepository {
     private final CartItemJpaRepository cartItemJpaRepository;
 
     @Override
-    public Optional<CartItem> findByIdAndUserId(Long id, Long userId) {
-        return cartItemJpaRepository.findByIdAndUserIdAndStatus(id, userId, EntityStatus.ACTIVE)
+    public Optional<CartItem> findById(Long id) {
+        return cartItemJpaRepository.findByIdAndStatus(id, EntityStatus.ACTIVE)
             .map(CartItemEntity::toDomain);
     }
 
@@ -38,13 +38,26 @@ public class CartItemRepositoryImpl implements CartItemRepository {
     }
 
     @Override
+    public List<CartItem> findByIds(List<Long> ids) {
+        return cartItemJpaRepository.findByIdInAndStatus(ids, EntityStatus.ACTIVE)
+            .stream()
+            .map(CartItemEntity::toDomain)
+            .toList();
+    }
+
+    @Override
     public CartItem save(CartItem cartItem) {
         return cartItemJpaRepository.save(CartItemEntity.fromDomain(cartItem)).toDomain();
     }
 
     @Override
-    public boolean deleteByIdAndUserId(Long id, Long userId) {
-        return cartItemJpaRepository.updateStatusByIdAndUserId(id, userId, EntityStatus.DELETED) > 0;
+    public void deleteById(Long id) {
+        cartItemJpaRepository.updateStatusById(id, EntityStatus.DELETED);
+    }
+
+    @Override
+    public void deleteByIds(List<Long> ids) {
+        cartItemJpaRepository.updateStatusByIdIn(ids, EntityStatus.DELETED);
     }
 
 }

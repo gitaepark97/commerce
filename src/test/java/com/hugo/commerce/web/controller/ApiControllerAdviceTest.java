@@ -7,6 +7,7 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -34,141 +35,159 @@ class ApiControllerAdviceTest {
             .build();
     }
 
-    @Test
-    @DisplayName("CoreException ERROR 레벨 발생 시 500 반환")
-    void returns500_whenCoreExceptionWithErrorLevel() throws Exception {
-        // when
-        var result = mockMvc.perform(get("/test/core-error"));
+    @Nested
+    @DisplayName("CoreException 처리")
+    class HandleCoreException {
 
-        // then
-        result.andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("$.result").value("ERROR"))
-            .andExpect(jsonPath("$.error.code").value("DEFAULT_ERROR"))
-            .andExpect(jsonPath("$.error.message").value(ErrorType.DEFAULT_ERROR.getMessage()));
+        @Test
+        @DisplayName("ERROR 레벨 발생 시 500 반환")
+        void returns500_whenCoreExceptionWithErrorLevel() throws Exception {
+            // when
+            var result = mockMvc.perform(get("/test/core-error"));
+
+            // then
+            result.andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.result").value("ERROR"))
+                .andExpect(jsonPath("$.error.code").value("DEFAULT_ERROR"))
+                .andExpect(jsonPath("$.error.message").value(ErrorType.DEFAULT_ERROR.getMessage()));
+        }
+
+        @Test
+        @DisplayName("WARN 레벨 발생 시 400 반환")
+        void returns400_whenCoreExceptionWithWarnLevel() throws Exception {
+            // when
+            var result = mockMvc.perform(get("/test/core-warn"));
+
+            // then
+            result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.result").value("ERROR"))
+                .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.error.message").value(ErrorType.BAD_REQUEST.getMessage()));
+        }
+
+        @Test
+        @DisplayName("data 포함하여 반환")
+        void returnsErrorWithData_whenCoreExceptionHasData() throws Exception {
+            // when
+            var result = mockMvc.perform(get("/test/core-data"));
+
+            // then
+            result.andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.error.data").value("item:1"));
+        }
+
     }
 
-    @Test
-    @DisplayName("CoreException WARN 레벨 발생 시 400 반환")
-    void returns400_whenCoreExceptionWithWarnLevel() throws Exception {
-        // when
-        var result = mockMvc.perform(get("/test/core-warn"));
+    @Nested
+    @DisplayName("유효성 검사 실패 처리")
+    class HandleMethodArgumentNotValid {
 
-        // then
-        result.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.result").value("ERROR"))
-            .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"))
-            .andExpect(jsonPath("$.error.message").value(ErrorType.BAD_REQUEST.getMessage()));
+        @Test
+        @DisplayName("유효성 검사 실패 시 필드 에러 목록 반환")
+        void returnsFieldErrors_whenMethodArgumentNotValid() throws Exception {
+            // given
+            String body = objectMapper.writeValueAsString(new TestRequest(""));
+
+            // when
+            var result = mockMvc.perform(post("/test/valid")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+
+            // then
+            result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.error.data[0].field").value("name"))
+                .andExpect(jsonPath("$.error.data[0].message").isNotEmpty());
+        }
+
+        @Test
+        @DisplayName("제약 조건 위반 시 400 반환")
+        void returns400_whenConstraintViolation() throws Exception {
+            // when
+            var result = mockMvc.perform(get("/test/constraint"));
+
+            // then
+            result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
+        }
+
+        @Test
+        @DisplayName("잘못된 JSON 요청 시 400 반환")
+        void returns400_whenHttpMessageNotReadable() throws Exception {
+            // when
+            var result = mockMvc.perform(post("/test/valid")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("invalid json"));
+
+            // then
+            result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
+        }
+
     }
 
-    @Test
-    @DisplayName("CoreException 발생 시 data 포함하여 반환")
-    void returnsErrorWithData_whenCoreExceptionHasData() throws Exception {
-        // when
-        var result = mockMvc.perform(get("/test/core-data"));
+    @Nested
+    @DisplayName("HTTP 요청 오류 처리")
+    class HandleHttpError {
 
-        // then
-        result.andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"))
-            .andExpect(jsonPath("$.error.data").value("item:1"));
-    }
+        @Test
+        @DisplayName("필수 요청 파라미터 누락 시 400 반환")
+        void returns400_whenRequiredRequestParamMissing() throws Exception {
+            // when
+            var result = mockMvc.perform(get("/test/param"));
 
-    @Test
-    @DisplayName("유효성 검사 실패 시 필드 에러 목록 반환")
-    void returnsFieldErrors_whenMethodArgumentNotValid() throws Exception {
-        // given
-        String body = objectMapper.writeValueAsString(new TestRequest(""));
+            // then
+            result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
+        }
 
-        // when
-        var result = mockMvc.perform(post("/test/valid")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(body));
+        @Test
+        @DisplayName("경로 변수 타입 불일치 시 400 반환")
+        void returns400_whenPathVariableTypeMismatch() throws Exception {
+            // when
+            var result = mockMvc.perform(get("/test/path/not-a-number"));
 
-        // then
-        result.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"))
-            .andExpect(jsonPath("$.error.data[0].field").value("name"))
-            .andExpect(jsonPath("$.error.data[0].message").isNotEmpty());
-    }
+            // then
+            result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
+        }
 
-    @Test
-    @DisplayName("제약 조건 위반 시 400 반환")
-    void returns400_whenConstraintViolation() throws Exception {
-        // when
-        var result = mockMvc.perform(get("/test/constraint"));
+        @Test
+        @DisplayName("존재하지 않는 URL 요청 시 404 반환")
+        void returns404_whenNoResourceFound() throws Exception {
+            // when
+            var result = mockMvc.perform(get("/test/not-found"));
 
-        // then
-        result.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
-    }
+            // then
+            result.andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+        }
 
-    @Test
-    @DisplayName("잘못된 JSON 요청 시 400 반환")
-    void returns400_whenHttpMessageNotReadable() throws Exception {
-        // when
-        var result = mockMvc.perform(post("/test/valid")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("invalid json"));
+        @Test
+        @DisplayName("지원하지 않는 HTTP 메서드 요청 시 405 반환")
+        void returns405_whenHttpMethodNotSupported() throws Exception {
+            // when
+            var result = mockMvc.perform(delete("/test/param").param("value", "test"));
 
-        // then
-        result.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
-    }
+            // then
+            result.andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.error.code").value("METHOD_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.error.message").value(ErrorType.METHOD_NOT_ALLOWED.getMessage()));
+        }
 
-    @Test
-    @DisplayName("필수 요청 파라미터 누락 시 400 반환")
-    void returns400_whenRequiredRequestParamMissing() throws Exception {
-        // when
-        var result = mockMvc.perform(get("/test/param"));
+        @Test
+        @DisplayName("예상치 못한 예외 발생 시 500 반환")
+        void returns500_whenUnexpectedException() throws Exception {
+            // when
+            var result = mockMvc.perform(get("/test/error"));
 
-        // then
-        result.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
-    }
+            // then
+            result.andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.error.code").value("DEFAULT_ERROR"))
+                .andExpect(jsonPath("$.error.message").value(ErrorType.DEFAULT_ERROR.getMessage()));
+        }
 
-    @Test
-    @DisplayName("경로 변수 타입 불일치 시 400 반환")
-    void returns400_whenPathVariableTypeMismatch() throws Exception {
-        // when
-        var result = mockMvc.perform(get("/test/path/not-a-number"));
-
-        // then
-        result.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
-    }
-
-    @Test
-    @DisplayName("존재하지 않는 URL 요청 시 404 반환")
-    void returns404_whenNoResourceFound() throws Exception {
-        // when
-        var result = mockMvc.perform(get("/test/not-found"));
-
-        // then
-        result.andExpect(status().isNotFound())
-            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
-    }
-
-    @Test
-    @DisplayName("지원하지 않는 HTTP 메서드 요청 시 405 반환")
-    void returns405_whenHttpMethodNotSupported() throws Exception {
-        // when
-        var result = mockMvc.perform(delete("/test/param").param("value", "test"));
-
-        // then
-        result.andExpect(status().isMethodNotAllowed())
-            .andExpect(jsonPath("$.error.code").value("METHOD_NOT_ALLOWED"))
-            .andExpect(jsonPath("$.error.message").value(ErrorType.METHOD_NOT_ALLOWED.getMessage()));
-    }
-
-    @Test
-    @DisplayName("예상치 못한 예외 발생 시 500 반환")
-    void returns500_whenUnexpectedException() throws Exception {
-        // when
-        var result = mockMvc.perform(get("/test/error"));
-
-        // then
-        result.andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("$.error.code").value("DEFAULT_ERROR"))
-            .andExpect(jsonPath("$.error.message").value(ErrorType.DEFAULT_ERROR.getMessage()));
     }
 
     @RestController
@@ -219,8 +238,6 @@ class ApiControllerAdviceTest {
 
     }
 
-    record TestRequest(@NotBlank String name) {
-
-    }
+    record TestRequest(@NotBlank String name) {}
 
 }
