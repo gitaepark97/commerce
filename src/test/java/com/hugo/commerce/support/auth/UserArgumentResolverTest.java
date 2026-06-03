@@ -4,6 +4,7 @@ import com.hugo.commerce.support.error.CoreException;
 import com.hugo.commerce.support.error.ErrorType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -21,56 +22,68 @@ class UserArgumentResolverTest {
         resolver = new UserArgumentResolver();
     }
 
-    @Test
-    @DisplayName("User 타입 파라미터를 지원")
-    void supportsParameter_whenParameterTypeIsUser() throws NoSuchMethodException {
-        // given
-        MethodParameter parameter = methodParameter("withUser");
+    @Nested
+    @DisplayName("supportsParameter")
+    class SupportsParameter {
 
-        // when
-        boolean result = resolver.supportsParameter(parameter);
+        @Test
+        @DisplayName("User 타입 파라미터를 지원")
+        void supportsParameter_whenParameterTypeIsUser() throws NoSuchMethodException {
+            // given
+            MethodParameter parameter = methodParameter("withUser");
 
-        // then
-        assertThat(result).isTrue();
+            // when
+            boolean result = resolver.supportsParameter(parameter);
+
+            // then
+            assertThat(result).isTrue();
+        }
+
+        @Test
+        @DisplayName("User 타입이 아닌 파라미터는 미지원")
+        void doesNotSupportParameter_whenParameterTypeIsNotUser() throws NoSuchMethodException {
+            // given
+            MethodParameter parameter = methodParameter("withLong");
+
+            // when
+            boolean result = resolver.supportsParameter(parameter);
+
+            // then
+            assertThat(result).isFalse();
+        }
+
     }
 
-    @Test
-    @DisplayName("User 타입이 아닌 파라미터는 미지원")
-    void doesNotSupportParameter_whenParameterTypeIsNotUser() throws NoSuchMethodException {
-        // given
-        MethodParameter parameter = methodParameter("withLong");
+    @Nested
+    @DisplayName("resolveArgument")
+    class ResolveArgument {
 
-        // when
-        boolean result = resolver.supportsParameter(parameter);
+        @Test
+        @DisplayName("헤더에 유효한 사용자 ID가 있으면 User 반환")
+        void returnsUser_whenValidUserIdHeaderPresent() throws Exception {
+            // given
+            MockHttpServletRequest request = new MockHttpServletRequest();
+            request.addHeader(UserArgumentResolver.USER_ID_HEADER, "42");
 
-        // then
-        assertThat(result).isFalse();
-    }
+            // when
+            Object result = resolver.resolveArgument(null, null, new ServletWebRequest(request), null);
 
-    @Test
-    @DisplayName("헤더에 유효한 사용자 ID가 있으면 User 반환")
-    void returnsUser_whenValidUserIdHeaderPresent() throws Exception {
-        // given
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader(UserArgumentResolver.USER_ID_HEADER, "42");
+            // then
+            assertThat(result).isEqualTo(new User(42L));
+        }
 
-        // when
-        Object result = resolver.resolveArgument(null, null, new ServletWebRequest(request), null);
+        @Test
+        @DisplayName("헤더에 사용자 ID가 없으면 UNAUTHORIZED 예외 발생")
+        void throwsUnauthorized_whenUserIdHeaderMissing() {
+            // given
+            MockHttpServletRequest request = new MockHttpServletRequest();
 
-        // then
-        assertThat(result).isEqualTo(new User(42L));
-    }
+            // when & then
+            assertThatThrownBy(() -> resolver.resolveArgument(null, null, new ServletWebRequest(request), null))
+                .isInstanceOf(CoreException.class)
+                .satisfies(e -> assertThat(((CoreException) e).getErrorType()).isEqualTo(ErrorType.UNAUTHORIZED));
+        }
 
-    @Test
-    @DisplayName("헤더에 사용자 ID가 없으면 UNAUTHORIZED 예외 발생")
-    void throwsUnauthorized_whenUserIdHeaderMissing() {
-        // given
-        MockHttpServletRequest request = new MockHttpServletRequest();
-
-        // when & then
-        assertThatThrownBy(() -> resolver.resolveArgument(null, null, new ServletWebRequest(request), null))
-            .isInstanceOf(CoreException.class)
-            .satisfies(e -> assertThat(((CoreException) e).getErrorType()).isEqualTo(ErrorType.UNAUTHORIZED));
     }
 
     private MethodParameter methodParameter(String methodName) throws NoSuchMethodException {
@@ -85,4 +98,5 @@ class UserArgumentResolverTest {
         public void withUser(User user) {}
         public void withLong(Long id) {}
     }
+
 }
