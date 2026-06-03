@@ -13,9 +13,8 @@ public class FakeCartItemRepository implements CartItemRepository {
     private final Map<Long, CartItem> store = new HashMap<>();
 
     @Override
-    public Optional<CartItem> findByIdAndUserId(Long id, Long userId) {
-        return Optional.ofNullable(store.get(id))
-            .filter(item -> item.userId().equals(userId));
+    public Optional<CartItem> findById(Long id) {
+        return Optional.ofNullable(store.get(id));
     }
 
     @Override
@@ -33,17 +32,27 @@ public class FakeCartItemRepository implements CartItemRepository {
     }
 
     @Override
+    public List<CartItem> findByIds(List<Long> ids) {
+        return ids.stream()
+            .map(store::get)
+            .filter(item -> item != null)
+            .toList();
+    }
+
+    @Override
     public CartItem save(CartItem cartItem) {
         store.put(cartItem.id(), cartItem);
         return cartItem;
     }
 
     @Override
-    public boolean deleteByIdAndUserId(Long id, Long userId) {
-        var item = store.get(id);
-        if (item == null || !item.userId().equals(userId)) return false;
+    public void deleteById(Long id) {
         store.remove(id);
-        return true;
+    }
+
+    @Override
+    public void deleteByIds(List<Long> ids) {
+        ids.forEach(store::remove);
     }
 
 }

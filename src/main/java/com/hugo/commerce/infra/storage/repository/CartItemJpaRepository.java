@@ -12,14 +12,20 @@ import java.util.Optional;
 
 public interface CartItemJpaRepository extends JpaRepository<CartItemEntity, Long> {
 
-    Optional<CartItemEntity> findByIdAndUserIdAndStatus(Long id, Long userId, EntityStatus status);
+    Optional<CartItemEntity> findByIdAndStatus(Long id, EntityStatus status);
+
+    List<CartItemEntity> findByIdInAndStatus(List<Long> ids, EntityStatus status);
 
     Optional<CartItemEntity> findByUserIdAndProductOptionIdAndStatus(Long userId, Long productOptionId, EntityStatus status);
 
     List<CartItemEntity> findByUserIdAndStatus(Long userId, EntityStatus status);
 
     @Modifying(clearAutomatically = true)
-    @Query("UPDATE CartItemEntity c SET c.status = :status WHERE c.id = :id AND c.userId = :userId AND c.status = 'ACTIVE'")
-    int updateStatusByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId, @Param("status") EntityStatus status);
+    @Query("UPDATE CartItemEntity c SET c.status = :status WHERE c.id = :id AND c.status = 'ACTIVE'")
+    void updateStatusById(@Param("id") Long id, @Param("status") EntityStatus status);
+
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE CartItemEntity c SET c.status = :status WHERE c.id IN :ids AND c.status = 'ACTIVE'")
+    void updateStatusByIdIn(@Param("ids") List<Long> ids, @Param("status") EntityStatus status);
 
 }
